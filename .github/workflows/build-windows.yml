@@ -9,32 +9,84 @@ on:
 jobs:
   build-windows:
     runs-on: windows-latest
+    timeout-minutes: 60
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Python
+      - name: Setup Python 3.10
         uses: actions/setup-python@v4
         with:
           python-version: '3.10'
 
-      - name: Install dependencies
+      - name: Show environment
         run: |
-          python -m pip install --upgrade pip
+          python --version
+          pyinstaller --version || echo "pyinstaller not installed yet"
+          dir
+
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip setuptools wheel
           python -m pip install -r requirements.txt
+          python -m pip install pyinstaller
+        shell: pwsh
 
       - name: Generate logo.ico (optional)
         run: |
           if (Test-Path -Path "make_icon.py") {
+            Write-Host "make_icon.py found — generating logo.ico"
             python make_icon.py
+            if (Test-Path -Path "logo.ico") {
+              Write-Host "logo.ico created"
+            } else {
+              Write-Host "make_icon.py ran but logo.ico not found"
+            }
           } else {
             Write-Host "make_icon.py not found, skipping icon generation"
           }
         shell: pwsh
 
+      - name: Verify files to be bundled
+        run: |
+          Write-Host "Listing repo root:"
+          Get-ChildItem -Force | Sort-Object Name | Format-Table Name,Length
+          Write-Host "`nChecking required files:"
+          foreach ($f in @("controle_veiculos.py","controle_veiculos.xlsx","logo.png","contador_senha.json")) {
+            if (Test-Path -Path $f) { Write-Host "OK  : $f" } else { Write-Host "MISS: $f" }
+          }
+        shell: pwsh
+
       - name: Build with PyInstaller (onedir)
         run: |
-          pyinstaller --noconfirm --clean --onedir --windowed controle_veiculos.spec
+          # Prepare icon argument if logo.ico exists
+          $iconArg = ""
+          if (Test-Path -Path "logo.ico") {
+            $iconArg = '--icon "logo.ico"'
+            Write-Host "Using icon: logo.ico"
+          } else {
+            Write-Host "No logo.ico — building without explicit icon"
+          }
+
+          # Run PyInstaller on the script (onedir). Use semicolon separator for add-data on Windows.
+          pyinstaller --noconfirm --clean --onedir --windowed `
+            --add-data "controle_veiculos.xlsx;." `
+            --add-data "logo.png;." `
+            --add-data "contador_senha.json;." `
+            $iconArg `
+            controle_veiculos.py
+        shell: pwsh
+
+      - name: List dist output
+        run: |
+          if (Test-Path -Path "dist") {
+            Write-Host "Dist folder contents:"
+            Get-ChildItem -Recurse -Force dist | Sort-Object FullName | Format-Table FullName,Length
+          } else {
+            Write-Host "No dist/ produced"
+            exit 1
+          }
         shell: pwsh
 
       - name: Upload artifact (dist folder)
