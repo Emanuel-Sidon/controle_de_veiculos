@@ -5,7 +5,11 @@ a = Analysis(
     ['controle_veiculos.py'],
     pathex=[],
     binaries=[],
-    datas=[],
+    datas=[
+        ('controle_veiculos.xlsx', '.'), 
+        ('logo.png', '.'), 
+        ('contador_senha.json', '.')
+    ],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
@@ -35,5 +39,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=['logo.ico'],
+    icon='logo.ico',  # use logo.ico para ícone no Windows (converta logo.png -> logo.ico)
 )

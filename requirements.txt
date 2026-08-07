@@ -1,0 +1,6 @@
+ttkbootstrap
+reportlab
+Pillow
+openpyxl
+pyinstaller
+pywin32
