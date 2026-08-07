@@ -1,4 +1,9 @@
+"""
+Modificado para resolver caminhos quando empacotado com PyInstaller.
+Arquivo original reorganizado com mínima alteração nas lógicas existentes.
+"""
 import os
+import sys
 import json
 from datetime import datetime
 from typing import List, Tuple, Dict, Any, Optional
@@ -9,11 +14,14 @@ from openpyxl.styles import PatternFill, Font, Alignment
 from openpyxl.worksheet.table import Table, TableStyleInfo
 from openpyxl.worksheet.worksheet import Worksheet
 
-# ── Configurações gerais ───────────────────────────────────────────────────────
-EXCEL_FILE = "controle_veiculos.xlsx"
-COUNTER_FILE = "contador_senha.json"
+# ── Base dir: resolve quando empacotado com PyInstaller
+BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 
-# ── Colunas por aba ────────────────────────────────────────────────────────────
+# ── Configurações gerais ──────────────────────────────────────────────────────
+EXCEL_FILE = os.path.join(BASE_DIR, "controle_veiculos.xlsx")
+COUNTER_FILE = os.path.join(BASE_DIR, "contador_senha.json")
+
+# ── Colunas por aba ─────────────────────────────────────────────────────────
 HEADERS_DESCARGA = [
     "Seq", "Senha", "Tipo", "CIF/FOB", "Operação",
     "Usuário", "Motorista", "Telefone", "Placa Cavalo", "Placa Carreta 1", "Placa Carreta 2",
@@ -50,7 +58,7 @@ ESTILOS_TABELA = {
     "Cancelados": "TableStyleMedium3",
 }
 
-# ── Utilitários Excel ──────────────────────────────────────────────────────────
+# ── Utilitários Excel ────────────────────────────────────────────────────────
 
 def get_headers_for(titulo: str) -> List[str]:
     """Retorna os cabeçalhos apropriados com base na aba."""

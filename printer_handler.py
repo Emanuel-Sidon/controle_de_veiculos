@@ -1,4 +1,5 @@
 import os
+import sys
 import subprocess
 import platform
 from typing import Optional
@@ -8,8 +9,11 @@ from reportlab.lib.utils import ImageReader
 from reportlab.lib.units import mm
 from PIL import Image as PILImage
 
+# ── Base dir: resolve quando empacotado com PyInstaller
+BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+
 # ── Configurações de Impressão ────────────────────────────────────────────────
-LOGO_FILE = "logo.png"
+LOGO_FILE = os.path.join(BASE_DIR, "logo.png")
 LARGURA_CUPOM_MM = 80   # Troque para 58 se sua impressora for de 58mm
 NOME_IMPRESSORA = "EPSON TERMICA"  # None = usa impressora padrão do Windows
 
@@ -107,7 +111,7 @@ def _imprimir_escpos(
     buf = bytearray(INIT)
 
     # Logo
-    logo_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), LOGO_FILE)
+    logo_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), LOGO_FILE) if not os.path.isabs(LOGO_FILE) else LOGO_FILE
     if os.path.exists(logo_path):
         logo_bytes = _logo_para_escpos(
             logo_path,
@@ -236,7 +240,7 @@ def gerar_senha_pdf(
         c.drawString(margem_pdf, y, str(texto))
         y -= dep * mm
 
-    logo_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), LOGO_FILE)
+    logo_path = LOGO_FILE if os.path.isabs(LOGO_FILE) else os.path.join(os.path.dirname(os.path.abspath(__file__)), LOGO_FILE)
     if os.path.exists(logo_path):
         try:
             img = ImageReader(logo_path)
