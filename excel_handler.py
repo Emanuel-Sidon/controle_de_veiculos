@@ -1,6 +1,7 @@
 """
 Modificado para resolver caminhos quando empacotado com PyInstaller.
 Arquivo reorganizado para separar recursos empacotados (somente leitura) de dados do usuário (graváveis).
+Inclui proteção/desproteção de planilhas baseada em senha definida em config.json (excel_password).
 """
 import os
 import sys
@@ -15,12 +16,15 @@ from openpyxl.styles import PatternFill, Font, Alignment
 from openpyxl.worksheet.table import Table, TableStyleInfo
 from openpyxl.worksheet.worksheet import Worksheet
 
+# Importa módulo de configuração (config.py deve estar presente)
+import config as cfg
+
 # ── RESOURCE_DIR: resolve quando empacotado com PyInstaller (recursos somente leitura)
 RESOURCE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 
 # ── DATA_DIR: diretório gravável por usuário (onde armazenaremos Excel e contador)
 APPDATA_DIR = os.getenv("APPDATA") or os.path.expanduser("~")
-DATA_DIR = os.path.join(APPDATA_DIR, "ControleDeVeiculos")
+DATA_DIR = getattr(cfg, "DATA_DIR", os.path.join(APPDATA_DIR, "ControleDeVeiculos"))
 os.makedirs(DATA_DIR, exist_ok=True)
 
 # ── Caminhos
@@ -103,6 +107,60 @@ def _aplicar_tabela(ws: Worksheet, titulo: str) -> None:
     )
     ws.add_table(tab)
 
+# ---------------- Proteção das planilhas (via openpyxl) ----------------
+
+def _get_excel_password() -> str:
+    """Lê a senha do excel do config.json (se disponível)."""
+    try:
+        config_path = os.path.join(DATA_DIR, "config.json")
+        if os.path.exists(config_path):
+            with open(config_path, "r", encoding="utf-8") as f:
+                cfg_data = json.load(f)
+            return cfg_data.get("excel_password") or ""
+    except Exception:
+        pass
+    return ""
+
+
+def protect_all_sheets(password: str) -> None:
+    """Protege todas as planilhas do arquivo com a senha fornecida."""
+    if not password:
+        return
+    wb = load_workbook(EXCEL_FILE)
+    for ws in wb.worksheets:
+        # ativa proteção e define a senha
+        ws.protection.sheet = True
+        try:
+            ws.protection.password = password
+        except Exception:
+            # algumas versões do openpyxl podem ter API diferente; set attrs directly
+            try:
+                ws.protection.set_password(password)
+            except Exception:
+                pass
+        # permitir selecionar células desbloqueadas
+        ws.protection.selectLockedCells = False
+        ws.protection.selectUnlockedCells = True
+    wb.save(EXCEL_FILE)
+    wb.close()
+
+
+def unprotect_all_sheets(password: str) -> None:
+    """Remove a proteção de todas as planilhas (API openpyxl não exige senha para isso via código)."""
+    wb = load_workbook(EXCEL_FILE)
+    for ws in wb.worksheets:
+        try:
+            ws.protection.sheet = False
+            ws.protection.password = None
+        except Exception:
+            try:
+                ws.protection.set_password(None)
+            except Exception:
+                pass
+    wb.save(EXCEL_FILE)
+    wb.close()
+
+# ---------------------------------------------------------------------
 
 def _criar_aba(wb: Workbook, titulo: str, primeiro: bool = False) -> Worksheet:
     """Cria uma nova aba e configura os cabeçalhos e larguras."""
@@ -129,12 +187,15 @@ def init_excel() -> None:
 
     Se existir um template empacotado (TEMPLATE_EXCEL), copia-o para o DATA_DIR na primeira execução.
     Caso contrário cria um novo Workbook conforme o comportamento anterior.
+    Após criar ou atualizar o arquivo, aplica proteção se a senha estiver configurada.
     """
+    created = False
     if not os.path.exists(EXCEL_FILE):
         # Tentar copiar template do bundle
         try:
             if os.path.exists(TEMPLATE_EXCEL):
                 shutil.copyfile(TEMPLATE_EXCEL, EXCEL_FILE)
+                created = True
             else:
                 wb = Workbook()
                 _criar_aba(wb, "Descarga", primeiro=True)
@@ -142,6 +203,7 @@ def init_excel() -> None:
                 _criar_aba(wb, "Cancelados")
                 wb.save(EXCEL_FILE)
                 wb.close()
+                created = True
         except Exception:
             # fallback: criar novo
             wb = Workbook()
@@ -150,6 +212,7 @@ def init_excel() -> None:
             _criar_aba(wb, "Cancelados")
             wb.save(EXCEL_FILE)
             wb.close()
+            created = True
     else:
         wb = load_workbook(EXCEL_FILE)
         alterou = False
@@ -160,6 +223,14 @@ def init_excel() -> None:
         if alterou:
             wb.save(EXCEL_FILE)
         wb.close()
+
+    # Aplicar proteção se configurada
+    pwd = _get_excel_password()
+    if pwd:
+        try:
+            protect_all_sheets(pwd)
+        except Exception:
+            pass
 
 
 def get_sheet_name(operacao: str) -> str:
@@ -199,7 +270,14 @@ def get_next_senha(operacao: str) -> str:
 
 
 def save_to_excel(row_data: List[Any], operacao: str) -> None:
-    """Salva os dados de uma nova entrada no Excel."""
+    """Salva os dados de uma nova entrada no Excel (desprotege/protege automaticamente)."""
+    pwd = _get_excel_password()
+    if pwd:
+        try:
+            unprotect_all_sheets(pwd)
+        except Exception:
+            pass
+
     wb = load_workbook(EXCEL_FILE)
     aba = get_sheet_name(operacao)
     ws = wb[aba]
@@ -212,6 +290,12 @@ def save_to_excel(row_data: List[Any], operacao: str) -> None:
     _aplicar_tabela(ws, aba)
     wb.save(EXCEL_FILE)
     wb.close()
+
+    if pwd:
+        try:
+            protect_all_sheets(pwd)
+        except Exception:
+            pass
 
 
 def find_row_by_filters(
@@ -272,7 +356,14 @@ def find_row_by_filters(
 
 
 def update_saida(aba: str, row_idx: int, dt_saida: str, nota_fiscal: Optional[str] = None) -> None:
-    """Atualiza a data/hora de saída e a nota fiscal de um registro existente."""
+    """Atualiza a data/hora de saída e a nota fiscal de um registro existente (desprotege/protege)."""
+    pwd = _get_excel_password()
+    if pwd:
+        try:
+            unprotect_all_sheets(pwd)
+        except Exception:
+            pass
+
     wb = load_workbook(EXCEL_FILE)
     if aba not in wb.sheetnames:
         wb.close()
@@ -290,9 +381,22 @@ def update_saida(aba: str, row_idx: int, dt_saida: str, nota_fiscal: Optional[st
     wb.save(EXCEL_FILE)
     wb.close()
 
+    if pwd:
+        try:
+            protect_all_sheets(pwd)
+        except Exception:
+            pass
+
 
 def cancelar_registro(aba: str, row_idx: int) -> None:
-    """Cancela um registro e o move para a aba de Cancelados."""
+    """Cancela um registro e o move para a aba de Cancelados (desprotege/protege)."""
+    pwd = _get_excel_password()
+    if pwd:
+        try:
+            unprotect_all_sheets(pwd)
+        except Exception:
+            pass
+
     wb = load_workbook(EXCEL_FILE)
     
     if aba not in wb.sheetnames or "Cancelados" not in wb.sheetnames:
@@ -337,6 +441,12 @@ def cancelar_registro(aba: str, row_idx: int) -> None:
     _aplicar_tabela(ws_cancelados, "Cancelados")
     wb.save(EXCEL_FILE)
     wb.close()
+
+    if pwd:
+        try:
+            protect_all_sheets(pwd)
+        except Exception:
+            pass
 
 
 def read_all_records(aba: str) -> List[Tuple[Any, ...]]:
