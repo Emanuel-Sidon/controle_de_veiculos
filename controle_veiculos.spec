@@ -39,5 +39,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon='logo.ico',  # use logo.ico para ícone no Windows (converta logo.png -> logo.ico)
+    # icon: se quiser usar ícone no Windows, adicione logo.ico ao repositório e defina aqui
 )

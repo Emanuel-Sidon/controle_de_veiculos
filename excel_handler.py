@@ -1,10 +1,11 @@
 """
 Modificado para resolver caminhos quando empacotado com PyInstaller.
-Arquivo original reorganizado com mínima alteração nas lógicas existentes.
+Arquivo reorganizado para separar recursos empacotados (somente leitura) de dados do usuário (graváveis).
 """
 import os
 import sys
 import json
+import shutil
 from datetime import datetime
 from typing import List, Tuple, Dict, Any, Optional
 
@@ -14,12 +15,18 @@ from openpyxl.styles import PatternFill, Font, Alignment
 from openpyxl.worksheet.table import Table, TableStyleInfo
 from openpyxl.worksheet.worksheet import Worksheet
 
-# ── Base dir: resolve quando empacotado com PyInstaller
-BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+# ── RESOURCE_DIR: resolve quando empacotado com PyInstaller (recursos somente leitura)
+RESOURCE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 
-# ── Configurações gerais ──────────────────────────────────────────────────────
-EXCEL_FILE = os.path.join(BASE_DIR, "controle_veiculos.xlsx")
-COUNTER_FILE = os.path.join(BASE_DIR, "contador_senha.json")
+# ── DATA_DIR: diretório gravável por usuário (onde armazenaremos Excel e contador)
+APPDATA_DIR = os.getenv("APPDATA") or os.path.expanduser("~")
+DATA_DIR = os.path.join(APPDATA_DIR, "ControleDeVeiculos")
+os.makedirs(DATA_DIR, exist_ok=True)
+
+# ── Caminhos
+EXCEL_FILE = os.path.join(DATA_DIR, "controle_veiculos.xlsx")
+COUNTER_FILE = os.path.join(DATA_DIR, "contador_senha.json")
+TEMPLATE_EXCEL = os.path.join(RESOURCE_DIR, "controle_veiculos.xlsx")  # incluído no bundle como template
 
 # ── Colunas por aba ─────────────────────────────────────────────────────────
 HEADERS_DESCARGA = [
@@ -118,14 +125,31 @@ def _criar_aba(wb: Workbook, titulo: str, primeiro: bool = False) -> Worksheet:
 
 
 def init_excel() -> None:
-    """Inicializa o arquivo Excel criando as abas necessárias, caso não existam."""
+    """Inicializa o arquivo Excel criando as abas necessárias, caso não existam.
+
+    Se existir um template empacotado (TEMPLATE_EXCEL), copia-o para o DATA_DIR na primeira execução.
+    Caso contrário cria um novo Workbook conforme o comportamento anterior.
+    """
     if not os.path.exists(EXCEL_FILE):
-        wb = Workbook()
-        _criar_aba(wb, "Descarga", primeiro=True)
-        _criar_aba(wb, "Carregamento")
-        _criar_aba(wb, "Cancelados")
-        wb.save(EXCEL_FILE)
-        wb.close()
+        # Tentar copiar template do bundle
+        try:
+            if os.path.exists(TEMPLATE_EXCEL):
+                shutil.copyfile(TEMPLATE_EXCEL, EXCEL_FILE)
+            else:
+                wb = Workbook()
+                _criar_aba(wb, "Descarga", primeiro=True)
+                _criar_aba(wb, "Carregamento")
+                _criar_aba(wb, "Cancelados")
+                wb.save(EXCEL_FILE)
+                wb.close()
+        except Exception:
+            # fallback: criar novo
+            wb = Workbook()
+            _criar_aba(wb, "Descarga", primeiro=True)
+            _criar_aba(wb, "Carregamento")
+            _criar_aba(wb, "Cancelados")
+            wb.save(EXCEL_FILE)
+            wb.close()
     else:
         wb = load_workbook(EXCEL_FILE)
         alterou = False

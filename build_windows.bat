@@ -4,7 +4,10 @@ python -m venv .venv
 call .venv\Scripts\activate
 pip install --upgrade pip
 pip install -r requirements.txt
-nREM Se preferir usar a spec ajustada:
+
+REM Build com PyInstaller. Durante testes é recomendado usar --onedir (pasta),
+REM depois avalie --onefile e ajuste caminhos de dados conforme implementado.
 pyinstaller --noconfirm --clean controle_veiculos.spec
-necho Build concluído. Verifique a pasta dist\ para o executável.
+
+echo Build concluído. Verifique a pasta dist\ para o executável.
 pause

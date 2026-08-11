@@ -9,13 +9,13 @@ from reportlab.lib.utils import ImageReader
 from reportlab.lib.units import mm
 from PIL import Image as PILImage
 
-# ── Base dir: resolve quando empacotado com PyInstaller
-BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+# ── RESOURCE_DIR: resolve quando empacotado com PyInstaller
+RESOURCE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 
 # ── Configurações de Impressão ────────────────────────────────────────────────
-LOGO_FILE = os.path.join(BASE_DIR, "logo.png")
+LOGO_FILE = os.path.join(RESOURCE_DIR, "logo.png")
 LARGURA_CUPOM_MM = 80   # Troque para 58 se sua impressora for de 58mm
-NOME_IMPRESSORA = "EPSON TERMICA"  # None = usa impressora padrão do Windows
+NOME_IMPRESSORA = None  # None = usa impressora padrão do sistema
 
 def _logo_para_escpos(caminho_logo: str, max_width_px: int = 400) -> Optional[bytes]:
     """
@@ -82,7 +82,7 @@ def _imprimir_escpos(
     senha: str, usuario: str, motorista: str, telefone: str, placa: str, 
     operacao: str, cif_fob: str, tipo: str, dt_hora: str, nf: str = "", chave_nf: str = ""
 ) -> None:
-    """Envia cupom ESC/POS direto para EPSON TM-T20X via win32print."""
+    """Envia cupom ESC/POS direto para impressora térmica."""
     ESC = b'\x1b'
     GS  = b'\x1d'
 
@@ -111,7 +111,7 @@ def _imprimir_escpos(
     buf = bytearray(INIT)
 
     # Logo
-    logo_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), LOGO_FILE) if not os.path.isabs(LOGO_FILE) else LOGO_FILE
+    logo_path = LOGO_FILE
     if os.path.exists(logo_path):
         logo_bytes = _logo_para_escpos(
             logo_path,
@@ -240,7 +240,7 @@ def gerar_senha_pdf(
         c.drawString(margem_pdf, y, str(texto))
         y -= dep * mm
 
-    logo_path = LOGO_FILE if os.path.isabs(LOGO_FILE) else os.path.join(os.path.dirname(os.path.abspath(__file__)), LOGO_FILE)
+    logo_path = LOGO_FILE
     if os.path.exists(logo_path):
         try:
             img = ImageReader(logo_path)
