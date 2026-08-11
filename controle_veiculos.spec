@@ -1,4 +1,7 @@
-# -*- mode: python ; coding: utf-8 -*-
+"""
+controle_veiculos.spec - PyInstaller spec configurado para incluir ícone gerado.
+Icon: logo.ico (gerado por convert_icon.py durante o build)
+"""
 
 
 a = Analysis(
@@ -39,5 +42,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    # icon: se quiser usar ícone no Windows, adicione logo.ico ao repositório e defina aqui
+    icon='logo.ico',  # usa logo.ico (gerar com convert_icon.py antes do build)
 )
